@@ -1,0 +1,166 @@
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background: #101820;
+  color: #f1f5f9;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.game-container {
+  width: 100%;
+  max-width: 1000px;
+  background: #192630;
+  border: 1px solid #344653;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+}
+
+.game-header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.game-header h1 {
+  color: #f4bd50;
+  letter-spacing: 5px;
+  font-size: 32px;
+}
+
+.game-header p {
+  color: #aab9c5;
+  margin-top: 8px;
+}
+
+.hud {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #263744;
+  padding: 14px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  font-weight: bold;
+  color: #f4bd50;
+}
+
+.hud span {
+  color: white;
+  margin-left: 5px;
+}
+
+#alert {
+  color: #7ee7a0;
+}
+
+.game-area {
+  position: relative;
+  width: 100%;
+  background: #0c151c;
+  border: 2px solid #526573;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 10, 15, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.overlay.hidden {
+  display: none;
+}
+
+.overlay-card {
+  text-align: center;
+  max-width: 500px;
+}
+
+.overlay-card h2 {
+  color: #f4bd50;
+  font-size: 30px;
+  margin-bottom: 18px;
+  letter-spacing: 2px;
+}
+
+.overlay-card p {
+  color: #d1dbe2;
+  line-height: 1.7;
+  margin-bottom: 25px;
+}
+
+button {
+  background: #e6a93d;
+  color: #17232c;
+  border: none;
+  border-radius: 6px;
+  padding: 12px 25px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+button:hover {
+  background: #ffd477;
+  transform: translateY(-2px);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 18px;
+  color: #b8c7d1;
+  font-size: 13px;
+}
+
+.controls button {
+  padding: 9px 16px;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 8px;
+  }
+
+  .game-container {
+    padding: 10px;
+  }
+
+  .game-header h1 {
+    font-size: 24px;
+  }
+
+  .hud {
+    font-size: 12px;
+  }
+
+  .controls {
+    gap: 10px;
+  }
+}

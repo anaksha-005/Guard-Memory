@@ -1,0 +1,54 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guard Memory - Stealth Escape</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+
+  <main class="game-container">
+
+    <header class="game-header">
+      <h1>GUARD MEMORY</h1>
+      <p>Stay hidden. Outsmart the guards. Escape.</p>
+    </header>
+
+    <section class="hud">
+      <div>LEVEL <span id="level">1</span></div>
+      <div>SCORE <span id="score">0</span></div>
+      <div>TIME <span id="timer">120</span></div>
+      <div>ALERT <span id="alert">SAFE</span></div>
+      <div>KEYS <span id="keys">0/1</span></div>
+    </section>
+
+    <section class="game-area">
+      <canvas id="gameCanvas" width="900" height="540"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">THE ESCAPE</h2>
+          <p id="overlayMessage">
+            Sneak past the guards, collect the access card
+            and reach the exit. Be careful: guards remember
+            your last known location!
+          </p>
+          <button id="startBtn">START GAME</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="controls">
+      <p>MOVE: WASD / ARROW KEYS</p>
+      <p>HIDE: SPACE</p>
+      <p>RESTART: R</p>
+      <button id="restartBtn">RESTART</button>
+    </footer>
+
+  </main>
+
+</body>
+</html>
