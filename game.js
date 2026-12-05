@@ -280,6 +280,7 @@ function collectCards() {
       card.collected = true;
       collected++;
       score += 250;
+      scoreText.textContent = score;
       keysText.textContent = `${collected}/${requiredCards}`;
       message = "Access card collected!";
     }
