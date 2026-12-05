@@ -48,9 +48,6 @@ The guards remember the player's last known location and investigate it, making 
 3. Open `index.html` in a web browser.
 4. Click **Begin Mission** to play.
 
-## Developer
-Anaksha
 
----
 
 **Stay Hidden. Outsmart the Guards. Escape!**
