@@ -22,9 +22,14 @@ let timeLeft = 120;
 let running = false;
 let gameEnded = false;
 let lastTime = 0;
+
 let message = "";
+let messageTimer = 0;
+let flashTimer = 0;
+let alertLevel = 0;
 
 const keys = {};
+
 const player = {
   x: 65,
   y: 465,
@@ -36,6 +41,7 @@ const player = {
 let guards = [];
 let obstacles = [];
 let cards = [];
+
 let exit = { x: 830, y: 55, w: 42, h: 55 };
 let collected = 0;
 let requiredCards = 1;
@@ -61,6 +67,7 @@ const layouts = {
       }
     ]
   },
+
   2: {
     obstacles: [
       { x: 160, y: 100, w: 100, h: 70 },
@@ -97,12 +104,22 @@ const layouts = {
   }
 };
 
+// MESSAGE SYSTEM
+
+function showMessage(text, duration = 2.5) {
+  message = text;
+  messageTimer = duration;
+}
+
+// BASIC HELPERS
+
 function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
 function loadLevel(number) {
   level = number;
+
   const data = layouts[level];
 
   player.x = 65;
@@ -125,7 +142,8 @@ function loadLevel(number) {
     state: "patrol",
     target: null,
     searchTime: 0,
-    seesPlayer: false
+    seesPlayer: false,
+    wasSeeingPlayer: false
   }));
 
   exit = { x: 830, y: 55, w: 42, h: 55 };
@@ -133,7 +151,10 @@ function loadLevel(number) {
   levelText.textContent = level;
   keysText.textContent = `0/${requiredCards}`;
   alertText.textContent = "SAFE";
+  alertText.style.color = "#7ee7a0";
 }
+
+// COLLISION AND HIDING
 
 function collides(x, y, radius) {
   if (
@@ -155,7 +176,11 @@ function nearCover() {
   return obstacles.some(o => {
     const closestX = Math.max(o.x, Math.min(player.x, o.x + o.w));
     const closestY = Math.max(o.y, Math.min(player.y, o.y + o.h));
-    return Math.hypot(player.x - closestX, player.y - closestY) < 45;
+
+    return Math.hypot(
+      player.x - closestX,
+      player.y - closestY
+    ) < 45;
   });
 }
 
@@ -164,26 +189,29 @@ function toggleHide() {
 
   if (player.hidden) {
     player.hidden = false;
-    message = "You left your hiding spot.";
+    showMessage("You left your hiding spot!");
   } else if (nearCover()) {
     player.hidden = true;
-    showMessage("HIDDEN - Guards cannot see you!");
-    message = "HIDDEN";
+    showMessage("HIDDEN! Guards cannot see you!", 3);
   } else {
-    message = "Move closer to a crate to hide!";
+    showMessage("Move closer to a crate to hide!");
   }
 }
+
+// GUARD DETECTION
 
 function canSeePlayer(guard) {
   if (player.hidden) return false;
 
   const dx = player.x - guard.x;
   const dy = player.y - guard.y;
+
   const dist = Math.hypot(dx, dy);
 
   if (dist > 190) return false;
 
   const angle = Math.atan2(dy, dx);
+
   const difference = Math.atan2(
     Math.sin(angle - guard.direction),
     Math.cos(angle - guard.direction)
@@ -195,6 +223,7 @@ function canSeePlayer(guard) {
 function moveGuard(guard, target, dt, speed) {
   const dx = target.x - guard.x;
   const dy = target.y - guard.y;
+
   const dist = Math.hypot(dx, dy);
 
   if (dist < 4) return true;
@@ -202,6 +231,7 @@ function moveGuard(guard, target, dt, speed) {
   guard.direction = Math.atan2(dy, dx);
 
   const step = Math.min(dist, speed * dt);
+
   guard.x += (dx / dist) * step;
   guard.y += (dy / dist) * step;
 
@@ -209,13 +239,22 @@ function moveGuard(guard, target, dt, speed) {
 }
 
 function updateGuard(guard, dt) {
-  guard.seesPlayer = canSeePlayer(guard);
+  const seesPlayer = canSeePlayer(guard);
 
-  if (guard.seesPlayer) {
+  if (seesPlayer) {
+    if (!guard.wasSeeingPlayer) {
+      showMessage("WARNING! A GUARD HAS SPOTTED YOU!", 3);
+      flashTimer = 0.45;
+      alertLevel = Math.min(100, alertLevel + 35);
+    }
+
     guard.state = "investigate";
     guard.target = { x: player.x, y: player.y };
     guard.searchTime = 3;
   }
+
+  guard.wasSeeingPlayer = seesPlayer;
+  guard.seesPlayer = seesPlayer;
 
   if (guard.state === "patrol") {
     const target = guard.patrol[guard.waypoint];
@@ -224,19 +263,21 @@ function updateGuard(guard, dt) {
       guard.waypoint =
         (guard.waypoint + 1) % guard.patrol.length;
     }
-  } else {
-    if (guard.target) {
-      const arrived = moveGuard(
-        guard, guard.target, dt, guard.speed * 1.35
-      );
+  } else if (guard.target) {
+    const arrived = moveGuard(
+      guard,
+      guard.target,
+      dt,
+      guard.speed * 1.35
+    );
 
-      if (arrived) {
-        guard.searchTime -= dt;
+    if (arrived && !seesPlayer) {
+      guard.searchTime -= dt;
 
-        if (guard.searchTime <= 0) {
-          guard.state = "patrol";
-          guard.target = null;
-        }
+      if (guard.searchTime <= 0) {
+        guard.state = "patrol";
+        guard.target = null;
+        showMessage("Guard returned to patrol.");
       }
     }
   }
@@ -245,6 +286,8 @@ function updateGuard(guard, dt) {
     endGame(false, "A guard caught you! Your mission has failed.");
   }
 }
+
+// PLAYER MOVEMENT
 
 function updatePlayer(dt) {
   let dx = 0;
@@ -259,6 +302,7 @@ function updatePlayer(dt) {
 
   if (dx !== 0 || dy !== 0) {
     const length = Math.hypot(dx, dy);
+
     dx /= length;
     dy /= length;
 
@@ -275,15 +319,19 @@ function updatePlayer(dt) {
   }
 }
 
+// ACCESS CARDS AND EXIT
+
 function collectCards() {
   cards.forEach(card => {
     if (!card.collected && distance(player, card) < 25) {
       card.collected = true;
       collected++;
+
       score += 250;
       scoreText.textContent = score;
       keysText.textContent = `${collected}/${requiredCards}`;
-      message = "Access card collected!";
+
+      showMessage("ACCESS CARD COLLECTED! +250 POINTS");
     }
   });
 }
@@ -298,19 +346,28 @@ function checkExit() {
   if (!inside) return;
 
   if (collected < requiredCards) {
-    message = "Collect all access cards first!";
+    showMessage("Collect all access cards first!");
     return;
   }
 
   if (level === 1) {
     score += Math.max(0, Math.floor(timeLeft * 5));
+    scoreText.textContent = score;
+
     loadLevel(2);
-    message = "Level 2: Security Challenge!";
+    showMessage("LEVEL 2! SECURITY CHALLENGE!", 4);
   } else {
     score += Math.max(0, Math.floor(timeLeft * 10));
-    endGame(true, "Mission accomplished! You escaped the facility.");
+    scoreText.textContent = score;
+
+    endGame(
+      true,
+      "Mission accomplished! You escaped the facility."
+    );
   }
 }
+
+// GAME END
 
 function endGame(won, text) {
   if (gameEnded) return;
@@ -319,20 +376,43 @@ function endGame(won, text) {
   gameEnded = true;
 
   overlay.classList.remove("hidden");
-  overlayTitle.textContent = won ? "MISSION COMPLETE" : "MISSION FAILED";
+
+  overlayTitle.textContent = won
+    ? "MISSION COMPLETE"
+    : "MISSION FAILED";
+
   overlayMessage.textContent =
     `${text} Final score: ${score}`;
 
   startBtn.textContent = "PLAY AGAIN";
 }
 
+// GAME UPDATE
+
 function update(dt) {
+  if (messageTimer > 0) {
+    messageTimer -= dt;
+
+    if (messageTimer <= 0) {
+      message = "";
+    }
+  }
+
+  if (flashTimer > 0) {
+    flashTimer -= dt;
+  }
+
   timeLeft -= dt;
 
   if (timeLeft <= 0) {
     timeLeft = 0;
     timerText.textContent = "0";
-    endGame(false, "Time ran out! The facility has been locked.");
+
+    endGame(
+      false,
+      "Time ran out! The facility has been locked."
+    );
+
     return;
   }
 
@@ -348,6 +428,7 @@ function update(dt) {
   timerText.textContent = Math.ceil(timeLeft);
 
   const spotted = guards.some(g => g.seesPlayer);
+
   alertText.textContent = player.hidden
     ? "HIDDEN"
     : spotted ? "DETECTED" : "SAFE";
@@ -356,6 +437,8 @@ function update(dt) {
     ? "#7ee7a0"
     : spotted ? "#ff6969" : "#7ee7a0";
 }
+
+// DRAWING
 
 function drawFloor() {
   ctx.fillStyle = "#17252d";
@@ -395,12 +478,18 @@ function drawObstacles() {
     ctx.fillStyle = "#b68a55";
     ctx.font = "12px Arial";
     ctx.textAlign = "center";
-    ctx.fillText("CRATE", o.x + o.w / 2, o.y + o.h / 2 + 4);
+    ctx.fillText(
+      "CRATE",
+      o.x + o.w / 2,
+      o.y + o.h / 2 + 4
+    );
   });
 }
 
 function drawExit() {
-  ctx.fillStyle = collected === requiredCards ? "#24bd76" : "#754d48";
+  ctx.fillStyle =
+    collected === requiredCards ? "#24bd76" : "#754d48";
+
   ctx.fillRect(exit.x, exit.y, exit.w, exit.h);
 
   ctx.strokeStyle = "#d4e5d7";
@@ -410,15 +499,27 @@ function drawExit() {
   ctx.fillStyle = "white";
   ctx.font = "12px Arial";
   ctx.textAlign = "center";
-  ctx.fillText("EXIT", exit.x + exit.w / 2, exit.y + 32);
+
+  ctx.fillText(
+    "EXIT",
+    exit.x + exit.w / 2,
+    exit.y + 32
+  );
 }
 
 function drawCards() {
   cards.forEach(card => {
     if (card.collected) return;
 
+    ctx.save();
+
+    ctx.shadowColor = "#f5c84b";
+    ctx.shadowBlur = 14;
+
     ctx.fillStyle = "#f5c84b";
     ctx.fillRect(card.x - 9, card.y - 6, 18, 12);
+
+    ctx.restore();
 
     ctx.strokeStyle = "#fff0a0";
     ctx.strokeRect(card.x - 9, card.y - 6, 18, 12);
@@ -432,7 +533,7 @@ function drawGuardVision(guard) {
   ctx.rotate(guard.direction);
 
   ctx.fillStyle = guard.seesPlayer
-    ? "rgba(255,55,55,0.28)"
+    ? "rgba(255,55,55,0.32)"
     : "rgba(255,195,70,0.15)";
 
   ctx.beginPath();
@@ -448,31 +549,46 @@ function drawGuards() {
   guards.forEach(guard => {
     drawGuardVision(guard);
 
-    ctx.fillStyle = guard.seesPlayer ? "#ff4444" : "#e3a34b";
+    ctx.fillStyle = guard.seesPlayer
+      ? "#ff4444"
+      : "#e3a34b";
+
     ctx.beginPath();
     ctx.arc(guard.x, guard.y, 15, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = "#17232c";
+
     ctx.beginPath();
     ctx.arc(
       guard.x + Math.cos(guard.direction) * 5,
       guard.y + Math.sin(guard.direction) * 5,
-      4, 0, Math.PI * 2
+      4,
+      0,
+      Math.PI * 2
     );
+
     ctx.fill();
 
     if (guard.state === "investigate") {
       ctx.fillStyle = "#ffcf52";
       ctx.font = "bold 15px Arial";
       ctx.textAlign = "center";
+
       ctx.fillText("!", guard.x, guard.y - 23);
     }
   });
 }
 
 function drawPlayer() {
-  ctx.fillStyle = player.hidden ? "#55c98c" : "#4cb8ff";
+  ctx.save();
+
+  if (player.hidden) {
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = "#55c98c";
+  } else {
+    ctx.fillStyle = "#4cb8ff";
+  }
 
   ctx.beginPath();
   ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
@@ -482,25 +598,72 @@ function drawPlayer() {
   ctx.lineWidth = 2;
   ctx.stroke();
 
+  ctx.restore();
+
   if (player.hidden) {
     ctx.fillStyle = "#a9ffd0";
     ctx.font = "bold 12px Arial";
     ctx.textAlign = "center";
-    ctx.fillText("HIDDEN", player.x, player.y - 20);
+
+    ctx.fillText(
+      "HIDDEN",
+      player.x,
+      player.y - 20
+    );
   }
 }
 
-function drawMessage() {
-  if (!message) return;
+// MESSAGE BOX
 
-  ctx.fillStyle = "rgba(0,0,0,0.65)";
-  ctx.fillRect(290, HEIGHT - 43, 320, 30);
+function drawMessage() {
+  if (!message || messageTimer <= 0) return;
+
+  ctx.save();
+
+  ctx.font = "bold 14px Arial";
+  ctx.textAlign = "center";
+
+  const textWidth = ctx.measureText(message).width;
+  const boxWidth = Math.min(
+    WIDTH - 30,
+    Math.max(320, textWidth + 35)
+  );
+
+  const boxX = (WIDTH - boxWidth) / 2;
+  const boxY = HEIGHT - 48;
+
+  ctx.fillStyle = "rgba(0,0,0,0.88)";
+  ctx.fillRect(boxX, boxY, boxWidth, 34);
+
+  ctx.strokeStyle = "#f5c84b";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(boxX, boxY, boxWidth, 34);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "14px Arial";
-  ctx.textAlign = "center";
-  ctx.fillText(message, WIDTH / 2, HEIGHT - 23);
+
+  ctx.fillText(
+    message,
+    WIDTH / 2,
+    boxY + 22
+  );
+
+  ctx.restore();
 }
+
+// RED SECURITY ALERT EFFECT
+
+function drawAlertEffect() {
+  if (flashTimer <= 0) return;
+
+  ctx.save();
+
+  ctx.fillStyle = `rgba(255, 0, 0, ${flashTimer * 0.35})`;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  ctx.restore();
+}
+
+// MAIN DRAW
 
 function draw() {
   drawFloor();
@@ -510,10 +673,17 @@ function draw() {
   drawGuards();
   drawPlayer();
   drawMessage();
+  drawAlertEffect();
 }
 
+// GAME LOOP
+
 function gameLoop(timestamp) {
-  const dt = Math.min((timestamp - lastTime) / 1000 || 0, 0.05);
+  const dt = Math.min(
+    (timestamp - lastTime) / 1000 || 0,
+    0.05
+  );
+
   lastTime = timestamp;
 
   if (running) {
@@ -521,15 +691,25 @@ function gameLoop(timestamp) {
   }
 
   draw();
+
   requestAnimationFrame(gameLoop);
 }
+
+// START AND RESTART
 
 function startGame() {
   level = 1;
   score = 0;
   timeLeft = 120;
+
   gameEnded = false;
-  message = "Find the access card and reach the exit!";
+  alertLevel = 0;
+  flashTimer = 0;
+
+  showMessage(
+    "Find the access card and reach the exit!",
+    4
+  );
 
   scoreText.textContent = score;
   timerText.textContent = timeLeft;
@@ -537,6 +717,7 @@ function startGame() {
   loadLevel(1);
 
   running = true;
+
   overlay.classList.add("hidden");
   startBtn.textContent = "START GAME";
 }
@@ -547,11 +728,14 @@ function restartGame() {
   }
 }
 
+// KEYBOARD CONTROLS
+
 window.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
   if (
-    ["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)
+    ["arrowup", "arrowdown", "arrowleft", "arrowright", " "]
+      .includes(key)
   ) {
     event.preventDefault();
   }
@@ -571,9 +755,15 @@ window.addEventListener("keyup", event => {
   keys[event.key.toLowerCase()] = false;
 });
 
+// BUTTON EVENTS
+
 startBtn.addEventListener("click", startGame);
 
-document.getElementById("restartBtn").addEventListener("click", restartGame);
+document
+  .getElementById("restartBtn")
+  .addEventListener("click", restartGame);
+
+// INITIALIZE
 
 loadLevel(1);
 draw();
