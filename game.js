@@ -17,7 +17,7 @@ const WIDTH = canvas.width;
 const HEIGHT = canvas.height;
 
 let level = 1;
-let score = 0;
+let score = 1;
 let timeLeft = 120;
 let running = false;
 let gameEnded = false;
