@@ -167,6 +167,7 @@ function toggleHide() {
     message = "You left your hiding spot.";
   } else if (nearCover()) {
     player.hidden = true;
+    showMessage("HIDDEN - Guards cannot see you!");
     message = "HIDDEN";
   } else {
     message = "Move closer to a crate to hide!";
